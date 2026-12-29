@@ -842,6 +842,13 @@ const WEAK_KEY = 'rheo_weak_questions'
 function loadReviews() {
     try {
         return migrateReviews(JSON.parse(localStorage.getItem(WEAK_KEY) || '[]'), _activeLang, Date.now())
+            // A question that was retired or removed can never be shown again, so
+            // it must not keep the review button or a reminder alive.
+            .filter(q => {
+                const bank = nodeExercises[q.lang]
+                const ex = bank?.[q.nodeId]?.[q.exerciseIndex]
+                return !bank || (ex && !ex.retired)
+            })
     } catch (e) { return [] }
 }
 function saveReviews(list) {
