@@ -15,9 +15,11 @@ const LessonScreen = lazy(loadLessonScreen)
 const Onboarding = lazy(() => import('./components/Onboarding'))
 import { SplashScreen } from './components/LivingOtter'
 import { AnimatePresence, motion } from 'framer-motion'
-import { getActiveLanguage, journeyNodes, chapterColors, saveProgress, loadProgress, isOnboardingDone, setOnboardingDone, t, trackQuestEvent, useEnergy, stats, resetSeasonIfNeeded, buildReviewExercises, selectExercisesForNode, SHORT_LESSON_LENGTH, getEnergyRefillTime, MAX_ENERGY, isLanguageBankReady, loadLanguageBank } from './data'
+import { getActiveLanguage, journeyNodes, chapterColors, saveProgress, loadProgress, isOnboardingDone, setOnboardingDone, t, trackQuestEvent, useEnergy, stats, resetSeasonIfNeeded, buildReviewExercises, initReviews, selectExercisesForNode, SHORT_LESSON_LENGTH, getEnergyRefillTime, MAX_ENERGY, isLanguageBankReady, loadLanguageBank } from './data'
+import { logEvent } from './nativeBridge.js'
 
 const JOINED_KEY = 'rheo_joined_on'
+const lessonParams = id => ({ lang: getActiveLanguage(), node_id: String(id), review: id === 'review_weaknesses' })
 
 // Lazy loading fallback
 const LazyFallback = () => <div className="h-full flex items-center justify-center"><div className="w-6 h-6 border-2 border-teal-400 border-t-transparent rounded-full animate-spin" /></div>
@@ -59,6 +61,7 @@ export default function App() {
     // Load saved progress on mount + check daily reward
     useEffect(() => {
         loadProgress()
+        initReviews()
         forceUpdate(n => n + 1)
 
         // Show daily reward if onboarding already done and not yet claimed today
@@ -118,11 +121,14 @@ export default function App() {
                 setLessonNodeId(null)
                 setOutOfEnergy(true)
                 forceUpdate(n => n + 1)
-            }
+            } else logEvent('lesson_started', lessonParams(lessonNodeId))
         }
     }, [lessonNodeId])
 
     const handleLessonClose = (result) => {
+        if (lessonNodeId && result) logEvent(result.completed ? 'lesson_completed' : 'lesson_left', {
+            ...lessonParams(lessonNodeId), correct: result.correct ?? 0, total: result.total ?? exercises.length,
+        })
         if (result?.completed && lessonNodeId) {
             const node = journeyNodes.find(n => n.id === lessonNodeId)
             if (node) {

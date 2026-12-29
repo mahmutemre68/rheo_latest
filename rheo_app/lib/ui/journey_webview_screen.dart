@@ -110,6 +110,17 @@ class _JourneyWebViewScreenState extends State<JourneyWebViewScreen> {
         case 'notificationsQuery':
           _replyReminderState();
           break;
+        // How many missed questions wait on each coming day, so reminders can
+        // name real work in the learner's own language.
+        case 'reviewPlan':
+          if (data['from'] is int && data['counts'] is List) {
+            notificationService.setReviewPlan(
+              data['locale'] == 'tr' ? 'tr' : 'en',
+              data['from'] as int,
+              (data['counts'] as List).whereType<int>().toList(),
+            );
+          }
+          break;
         // Per-answer events. These are what lets AI-generated items be
         // calibrated (and retired) from real answers across learners.
         case 'analytics':

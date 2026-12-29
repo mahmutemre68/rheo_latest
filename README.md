@@ -40,6 +40,11 @@ cd rheo_app && flutter pub get && flutter analyze && flutter test
   API key is in the app; the old client-side Gemini service was removed.
 - Each answer sends `exercise_answered` to Firebase Analytics via the native
   bridge, which is how AI items are calibrated and retired.
+- A missed question comes back after 1, 3 and 7 days (`web/src/data/reviewSchedule.js`).
+  The web app sends the shell how many questions wait on each day, and daily
+  reminders name that number in the learner's language.
+- `lesson_started`, `lesson_completed` and `lesson_left` also reach Firebase
+  Analytics.
 - Placement and Debug Mission are local prototypes, not verified store features.
   The official mascot assets are preserved.
 

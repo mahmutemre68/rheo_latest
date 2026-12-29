@@ -50,6 +50,12 @@ export function logEvent(event, params = {}) {
   try { post({ action: 'analytics', event, params }) } catch (e) { /* ignore */ }
 }
 
+/** Hand the shell the review plan: UI language, the local midnight it counts
+    from, and how many questions wait on each day after that. */
+export function sendReviewPlan(locale, from, counts) {
+  return post({ action: 'reviewPlan', locale, from, counts })
+}
+
 /** Open the native OS share sheet, falling back to Web Share / clipboard. */
 export async function share(text, url) {
   if (post({ action: 'share', text, url })) return true

@@ -1,10 +1,10 @@
-import 'dart:math';
-
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:timezone/data/latest_all.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
+
+import 'reminder_copy.dart';
 
 /// Daily reminder service.
 ///
@@ -28,6 +28,9 @@ class NotificationService {
   static const String _notifEnabledKey = 'notifications_enabled';
   static const String _notifHourKey = 'notification_hour';
   static const String _notifMinuteKey = 'notification_minute';
+  static const String _localeKey = 'reminder_locale';
+  static const String _planFromKey = 'review_plan_from';
+  static const String _planCountsKey = 'review_plan_counts';
 
   /// Notification ids are ours to allocate; this block is reserved for the
   /// daily reminders so cancelling them never touches anything else.
@@ -44,41 +47,9 @@ class NotificationService {
   int _minute = 0;
   Box? _box;
 
-  /// Mascot notification messages (TR)
-  static const List<NotificationMessage> mascotMessages = [
-    NotificationMessage(
-      title: '🦦 Kodlar paslanıyor!',
-      body: 'Bugün henüz pratik yapmadın. Gel, birlikte çözelim!',
-    ),
-    NotificationMessage(
-      title: '🦦 Serin bozulmasın!',
-      body: 'Günlük hedefe ulaşmak için birkaç soru kaldı!',
-    ),
-    NotificationMessage(
-      title: '🦦 Bugün commit atmadın mı?',
-      body: 'En azından Rheo\'da birkaç soru çöz, beyni aktif tut!',
-    ),
-    NotificationMessage(
-      title: '🔥 Streak tehlikede!',
-      body: 'Günlük serini korumak için bir quiz oyna!',
-    ),
-    NotificationMessage(
-      title: '🦦 Debug zamanı!',
-      body: 'Yeni Bug Hunt soruları seni bekliyor. Bulabilecek misin?',
-    ),
-    NotificationMessage(
-      title: '⚡ Hızlı mısın?',
-      body: 'Time Attack modunda kendini test et!',
-    ),
-    NotificationMessage(
-      title: '🦦 Öğrenme zamanı!',
-      body: 'Günde 10 dakika pratik, haftalık 1 saat öğrenme demek!',
-    ),
-    NotificationMessage(
-      title: '📊 ELO puanın yükseliyor!',
-      body: 'Devam et, sıralamada yükseliyorsun!',
-    ),
-  ];
+  String _locale = 'en';
+  int _planFrom = 0;
+  List<int> _planCounts = const [];
 
   static const AndroidNotificationDetails _androidDetails =
       AndroidNotificationDetails(
@@ -103,6 +74,10 @@ class NotificationService {
       _isEnabled = _box?.get(_notifEnabledKey, defaultValue: false) ?? false;
       _hour = _box?.get(_notifHourKey, defaultValue: 20) ?? 20;
       _minute = _box?.get(_notifMinuteKey, defaultValue: 0) ?? 0;
+      _locale = _box?.get(_localeKey, defaultValue: 'en') ?? 'en';
+      _planFrom = _box?.get(_planFromKey, defaultValue: 0) ?? 0;
+      _planCounts =
+          List<int>.from(_box?.get(_planCountsKey, defaultValue: const <int>[]) ?? const <int>[]);
     } catch (e) {
       debugPrint('NotificationService settings load error: $e');
     }
@@ -112,7 +87,6 @@ class NotificationService {
     if (!kIsWeb) {
       try {
         tzdata.initializeTimeZones();
-        tz.setLocalLocation(tz.local);
         await _plugin.initialize(
           const InitializationSettings(
             android: AndroidInitializationSettings('@mipmap/ic_launcher'),
@@ -195,6 +169,22 @@ class NotificationService {
     if (_isEnabled) await _reschedule();
   }
 
+  /// Store the learner's review plan and re-queue reminders if it changed.
+  Future<void> setReviewPlan(String locale, int from, List<int> counts) async {
+    if (locale == _locale && from == _planFrom && listEquals(counts, _planCounts)) return;
+    _locale = locale;
+    _planFrom = from;
+    _planCounts = counts;
+    try {
+      await _box?.put(_localeKey, locale);
+      await _box?.put(_planFromKey, from);
+      await _box?.put(_planCountsKey, counts);
+    } catch (e) {
+      debugPrint('NotificationService save error: $e');
+    }
+    if (_isEnabled) await _reschedule();
+  }
+
   /// Queue the next [_horizonDays] reminders, each with its own message.
   Future<void> _reschedule() async {
     if (!_pluginReady) return;
@@ -202,12 +192,14 @@ class NotificationService {
       await _cancelScheduled();
       for (var day = 0; day < _horizonDays; day++) {
         final when = _nextOccurrence(day);
-        final msg = mascotMessages[day % mascotMessages.length];
+        final msg = reminderFor(when, day, _locale, _planFrom, _planCounts);
         await _plugin.zonedSchedule(
           _idBase + day,
           msg.title,
           msg.body,
-          when,
+          // An exact instant. The timezone package's own `local` is UTC until
+          // someone sets it, which sent 20:00 reminders at 20:00 UTC.
+          tz.TZDateTime.from(when, tz.UTC),
           _details,
           androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
         );
@@ -220,12 +212,11 @@ class NotificationService {
   /// The reminder time [dayOffset] days from the next one due. Today's slot is
   /// skipped once it has passed, so enabling reminders at 21:00 for a 20:00
   /// reminder does not fire one immediately.
-  tz.TZDateTime _nextOccurrence(int dayOffset) {
-    final now = tz.TZDateTime.now(tz.local);
-    var first =
-        tz.TZDateTime(tz.local, now.year, now.month, now.day, _hour, _minute);
-    if (!first.isAfter(now)) first = first.add(const Duration(days: 1));
-    return first.add(Duration(days: dayOffset));
+  DateTime _nextOccurrence(int dayOffset) {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day, _hour, _minute);
+    final skip = today.isAfter(now) ? 0 : 1;
+    return DateTime(now.year, now.month, now.day + skip + dayOffset, _hour, _minute);
   }
 
   Future<void> _cancelScheduled() async {
@@ -259,23 +250,6 @@ class NotificationService {
 
   /// Get reminder minute
   int get minute => _minute;
-
-  /// Get a random mascot message
-  NotificationMessage getRandomMessage() {
-    final random = Random();
-    return mascotMessages[random.nextInt(mascotMessages.length)];
-  }
-}
-
-/// Notification message model
-class NotificationMessage {
-  final String title;
-  final String body;
-
-  const NotificationMessage({
-    required this.title,
-    required this.body,
-  });
 }
 
 /// Global instance

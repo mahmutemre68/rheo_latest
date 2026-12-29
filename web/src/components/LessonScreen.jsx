@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { playCorrect, playWrong, playStreak, playSpeedBonus, playCelebration, toggleMute, isMuted } from '../sounds'
-import { getActiveLanguage, t, trackQuestEvent, addXP, saveProgress, profile, trackWrongAnswer, clearWeakExercise, consumePowerUp, getPowerUpCount, isHapticEnabled, recordAttempt, chapterColors, getHintCredits, spendHintCredit, DAILY_HINT_CREDITS } from '../data'
+import { getActiveLanguage, t, trackQuestEvent, addXP, saveProgress, profile, trackWrongAnswer, passReview, consumePowerUp, getPowerUpCount, isHapticEnabled, recordAttempt, chapterColors, getHintCredits, spendHintCredit, DAILY_HINT_CREDITS } from '../data'
 import { getConceptDeck } from '../data/concepts.js'
 import ConceptDeck from './ConceptDeck'
 import LivingOtter from './LivingOtter'
@@ -167,7 +167,7 @@ export default function LessonScreen({ onClose, exercises = [], practice = false
             setCorrectCount(c => c + 1)
             
             if (ex._isReview) {
-                clearWeakExercise(ex._nodeId, ex._exerciseIndex)
+                passReview(ex._nodeId, ex._exerciseIndex)
             }
             const newStreak = streak + 1
             setStreak(newStreak)

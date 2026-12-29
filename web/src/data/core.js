@@ -7,6 +7,8 @@ import { duelQuestionPool } from './duel_questions.js'
 
 import { loadSaved, saveTo, STORAGE_KEY, STATS_KEY, ONBOARDING_KEY } from './storage.js'
 import { t, getLocale, setLocale } from './i18n.js'
+import { sendReviewPlan } from '../nativeBridge.js'
+import { dayStart, dueReviews, migrateReviews, recordMiss, recordReviewPass, reviewForecast } from './reviewSchedule.js'
 
 // Re-export so barrel index picks them up
 export { getLocale, setLocale, t }
@@ -34,6 +36,7 @@ export function setActiveLanguage(id) {
     if (!languages.some(l => l.id === id)) return
     _activeLang = id
     saveTo(LANG_KEY, id)
+    syncReviewReminders()
     // Journey banks are code-split per language; start fetching the new one
     // right away and repaint once it lands (see loadLanguageBank).
     if (!isLanguageBankReady(id)) loadLanguageBank(id).finally(() => window.__refreshApp?.()).catch(() => {})
@@ -836,35 +839,31 @@ export { MAX_ENERGY }
 
 /* ── Spaced Repetition — Track weak questions ── */
 const WEAK_KEY = 'rheo_weak_questions'
+function loadReviews() {
+    try {
+        return migrateReviews(JSON.parse(localStorage.getItem(WEAK_KEY) || '[]'), _activeLang, Date.now())
+    } catch (e) { return [] }
+}
+function saveReviews(list) {
+    try { localStorage.setItem(WEAK_KEY, JSON.stringify(list)) } catch (e) { /* ignore */ }
+    syncReviewReminders(list)
+}
+/** Tell the shell how many questions wait on each coming day, so a reminder
+    can name real work instead of a generic nudge. */
+export function syncReviewReminders(list = loadReviews()) {
+    sendReviewPlan(getLocale(), dayStart(Date.now()), reviewForecast(list, _activeLang, Date.now()))
+}
+/** Upgrade the saved list once at startup, while the language is the learner's own. */
+export function initReviews() { saveReviews(loadReviews()) }
 export function trackWrongAnswer(nodeId, exerciseIndex, exerciseType) {
-    try {
-        const saved = JSON.parse(localStorage.getItem(WEAK_KEY) || '[]')
-        // Avoid duplicates within same day
-        const today = new Date().toDateString()
-        const exists = saved.find(q => q.nodeId === nodeId && q.exerciseIndex === exerciseIndex && q.date === today)
-        if (!exists) {
-            saved.push({ nodeId, exerciseIndex, exerciseType, date: today, attempts: 1, lastSeen: Date.now() })
-            // Keep only last 50 entries
-            while (saved.length > 50) saved.shift()
-            localStorage.setItem(WEAK_KEY, JSON.stringify(saved))
-        } else {
-            exists.attempts = (exists.attempts || 0) + 1
-            exists.lastSeen = Date.now()
-            localStorage.setItem(WEAK_KEY, JSON.stringify(saved))
-        }
-    } catch (e) { }
+    saveReviews(recordMiss(loadReviews(), { lang: _activeLang, nodeId, exerciseIndex, exerciseType }, Date.now()))
 }
+/** Missed questions in the active language that are due today. */
 export function getWeakExercises() {
-    try {
-        return JSON.parse(localStorage.getItem(WEAK_KEY) || '[]')
-    } catch(e) { return [] }
+    return dueReviews(loadReviews(), _activeLang, Date.now())
 }
-export function clearWeakExercise(nodeId, exerciseIndex) {
-    try {
-        const saved = JSON.parse(localStorage.getItem(WEAK_KEY) || '[]')
-        const filtered = saved.filter(q => !(q.nodeId === nodeId && q.exerciseIndex === exerciseIndex))
-        localStorage.setItem(WEAK_KEY, JSON.stringify(filtered))
-    } catch (e) { }
+export function passReview(nodeId, exerciseIndex) {
+    saveReviews(recordReviewPass(loadReviews(), { lang: _activeLang, nodeId, exerciseIndex }, Date.now()))
 }
 
 /* ── Leaderboard Seasonal Reset ── */
@@ -1783,9 +1782,8 @@ export function getExercisesForNode(nodeId, lang) {
 
 export function buildReviewExercises(lang) {
     const l = lang || _activeLang
-    const weaks = getWeakExercises()
-    weaks.sort((a, b) => b.attempts - a.attempts)
-    
+    const weaks = dueReviews(loadReviews(), l, Date.now())
+
     const reviewQueue = []
     const limit = 10
     for (const w of weaks) {
