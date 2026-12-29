@@ -1800,7 +1800,7 @@ export function buildReviewExercises(lang) {
             // Same seed key as the original run, so review shows the learner the
             // exact layout they got it wrong on.
             reviewQueue.push(_shuffleOptions(
-                { ...ex, _isReview: true, _nodeId: w.nodeId, _exerciseIndex: w.exerciseIndex },
+                { ...normalizeExercise(ex), _isReview: true, _nodeId: w.nodeId, _exerciseIndex: w.exerciseIndex },
                 `${l}:${w.nodeId}:${w.exerciseIndex}`,
             ))
         }

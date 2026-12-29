@@ -61,3 +61,20 @@ assert.equal(JSON.parse(store.get('rheo_weak_questions'))[0].step, 1)
 store.set('rheo_weak_questions', JSON.stringify([{ lang: 'python', nodeId: node, exerciseIndex: 9999, step: 0, due: 0 }]))
 assert.equal(core.getWeakExercises().length, 0, 'a question that no longer exists is not offered')
 console.log('Review schedule, upgrade, language and reminder plan checks passed')
+
+// Every answerable question must reopen in review as the lesson showed it.
+// Older complexity cards have no options until they are normalised, which crashed the screen.
+let legacy = 0
+for (const lang of ['python', 'java', 'javascript']) {
+    await core.loadLanguageBank(lang)
+    core.setActiveLanguage(lang)
+    for (const { id } of core.journeyNodes) {
+        for (const ex of core.getExercisesForNode?.(id, lang) ?? []) {
+            store.set('rheo_weak_questions', JSON.stringify(recordMiss([], { lang, nodeId: id, exerciseIndex: ex._exerciseIndex, exerciseType: ex.type }, 0)))
+            const [review] = core.buildReviewExercises(lang)
+            assert.deepEqual([review.options, review.correct], [ex.options, ex.correct], `${lang}:${id}:${ex._exerciseIndex}`)
+            if (ex.type === 'complexity') { assert.ok(Array.isArray(review.options)); legacy++ }
+        }
+    }
+}
+assert.ok(legacy >= 55, `complexity cards covered: ${legacy}`)
