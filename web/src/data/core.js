@@ -632,7 +632,11 @@ export function getDailyXPGoal() {
     const today = new Date().toDateString()
     const targetXp = getUserDailyXPGoal()
     if (saved.date !== today) {
-        return { date: today, xpEarned: 0, completed: false, streak: saved.goalStreak || 0, targetXp }
+        // The streak survives only when the goal was reached the day before.
+        const yesterday = new Date()
+        yesterday.setDate(yesterday.getDate() - 1)
+        const kept = saved.completed && saved.date === yesterday.toDateString()
+        return { date: today, xpEarned: 0, completed: false, goalStreak: kept ? saved.goalStreak || 0 : 0, targetXp }
     }
     return { ...saved, targetXp }
 }
