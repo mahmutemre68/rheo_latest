@@ -12,7 +12,7 @@
     "test:mount": "esbuild scripts/schema-mount.jsx --bundle --format=iife --jsx=automatic --loader:.js=jsx --define:process.env.NODE_ENV='\"production\"' --define:import.meta.env.BASE_URL='\"./\"' --outfile=dist-test/schema-mount.js --log-level=error && node scripts/test-schema-mount.cjs dist-test/schema-mount.js",
     "test:schema": "node scripts/test-exercise-schema.mjs",
     "test:review": "node scripts/test-review-schedule.mjs",
-    "test:goal": "node scripts/test-daily-goal.mjs",
+    "test:goal": "node scripts/test-daily-goal.mjs && node scripts/test-lesson-progress.mjs",
     "validate": "node scripts/validate-pool.mjs",
     "test": "npm run validate && npm run test:schema && npm run test:generated && npm run test:placement && npm run test:mount && npm run test:daily && npm run test:share && npm run test:review && npm run test:goal",
     "test:generated": "node scripts/test-generated-merge.mjs",

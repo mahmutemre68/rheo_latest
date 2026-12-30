@@ -17,6 +17,7 @@ import { SplashScreen } from './components/LivingOtter'
 import { AnimatePresence, motion } from 'framer-motion'
 import { getActiveLanguage, journeyNodes, chapterColors, saveProgress, loadProgress, isOnboardingDone, setOnboardingDone, t, trackQuestEvent, useEnergy, stats, resetSeasonIfNeeded, buildReviewExercises, initReviews, selectExercisesForNode, SHORT_LESSON_LENGTH, getEnergyRefillTime, MAX_ENERGY, isLanguageBankReady, loadLanguageBank } from './data'
 import { logEvent } from './nativeBridge.js'
+import { completeLesson } from './data/lessonProgress.js'
 
 const JOINED_KEY = 'rheo_joined_on'
 const lessonParams = id => ({ lang: getActiveLanguage(), node_id: String(id), review: id === 'review_weaknesses' })
@@ -130,19 +131,14 @@ export default function App() {
             ...lessonParams(lessonNodeId), correct: result.correct ?? 0, total: result.total ?? exercises.length,
         })
         if (result?.completed && lessonNodeId) {
-            const node = journeyNodes.find(n => n.id === lessonNodeId)
+            const node = completeLesson(journeyNodes, lessonNodeId, result.stars)
             if (node) {
-                node.status = 'completed'
-                node.stars = result.stars || 1
                 // Check if chapter is complete
                 const chapterNodes = journeyNodes.filter(n => n.chapter === node.chapter)
                 const allDone = chapterNodes.every(n => n.status === 'completed')
                 if (allDone) {
                     setMilestoneChapter(node.chapter)
                 }
-                // Only activate the next locked node (don't touch other active nodes like daily/available)
-                const nextLocked = journeyNodes.find(n => n.id > node.id && n.status === 'locked')
-                if (nextLocked) nextLocked.status = 'active'
             }
             // Save progress to localStorage
             saveProgress()
