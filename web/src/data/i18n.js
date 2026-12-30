@@ -650,6 +650,16 @@ const _tr = {
     'Complete 40 exercises this month': 'Bu ay 40 egzersiz tamamla',
     'Score 100% eight times this month': 'Bu ay sekiz kez %100 yap',
 
+    // ── Lesson question frame ──
+    'Tap code pieces below': 'Aşağıdaki kod parçalarına dokun',
+    'Best!': 'En iyisi!',
+    'ERROR OUTPUT': 'HATA ÇIKTISI',
+    'REAL WORLD SCENARIO': 'GERÇEK HAYATTAN',
+    'WHICH CODE SOLVES THIS?': 'HANGİ KOD BUNU ÇÖZER?',
+    'OUTPUT': 'ÇIKTI',
+    'Deep Read!': 'Dikkatli okudun!',
+    'DEEP READ': 'DİKKATLİ OKUMA',
+    'streak': 'seri',
 }
 
 export function t(key) {

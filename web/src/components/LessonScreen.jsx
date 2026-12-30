@@ -2,6 +2,8 @@ import { useState, useEffect, useRef, useCallback } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { playCorrect, playWrong, playStreak, playSpeedBonus, playCelebration, toggleMute, isMuted } from '../sounds'
 import { getActiveLanguage, t, trackQuestEvent, addXP, saveProgress, profile, trackWrongAnswer, passReview, consumePowerUp, getPowerUpCount, isHapticEnabled, recordAttempt, chapterColors, getHintCredits, spendHintCredit, DAILY_HINT_CREDITS } from '../data'
+import { getLocale } from '../data/i18n.js'
+import { localizeExercise } from '../data/exerciseLocale.js'
 import { getConceptDeck } from '../data/concepts.js'
 import ConceptDeck from './ConceptDeck'
 import LivingOtter from './LivingOtter'
@@ -44,6 +46,7 @@ export default function LessonScreen({ onClose, exercises = [], practice = false
     const [answered, setAnswered] = useState(false)
     const [isCorrect, setIsCorrect] = useState(null)
     const [selected, setSelected] = useState(null)
+    const [showOriginal, setShowOriginal] = useState(false)
     // Power-up: Extra Heart gives +1 heart at start
     const [hearts, setHearts] = useState(() => {
         if (practice) return 5
@@ -80,7 +83,10 @@ export default function LessonScreen({ onClose, exercises = [], practice = false
         }
     }, [step, exercises, showResult])
 
-    const ex = exercises[step]
+    // `source` is the authored English item and the one that gets recorded; `ex` is what the learner reads.
+    const source = exercises[step]
+    const translated = localizeExercise(source, getLocale())
+    const ex = showOriginal ? source : translated
     const progress = ((step + (answered ? 1 : 0)) / exercises.length) * 100
     const isLast = step === exercises.length - 1
     // Concept cards are read, not answered — leaving them in the denominator
@@ -211,7 +217,8 @@ export default function LessonScreen({ onClose, exercises = [], practice = false
             setStreak(0)
             setStreakMsg(null)
             // Track wrong question for Review Mistakes
-            setWrongQuestions(prev => [...prev, createMistakeReview(ex, answer)])
+            // Review shows the wording the learner answered; a retry starts from the source so both languages stay available.
+            setWrongQuestions(prev => [...prev, { ...createMistakeReview(ex, answer), exercise: JSON.parse(JSON.stringify(source)) }])
             // Spaced repetition: track for future review. _nodeId/_exerciseIndex
             // come from getExercisesForNode (and are preserved by the review
             // builder), so a mistake made in review re-files against its origin.
@@ -401,6 +408,14 @@ export default function LessonScreen({ onClose, exercises = [], practice = false
                         {/* Vertical (not horizontal) slide: a residual transform from an
                             interrupted enter animation can't push content off-screen and
                             clip wide layouts like PairMatch. */}
+                        {translated !== source && (
+                            <div className="flex justify-end mb-2">
+                                <button onClick={() => { haptic(); setShowOriginal(v => !v) }}
+                                    className="rounded-full px-3 py-1.5 border border-slate-700/50 bg-slate-800 text-[11px] font-bold text-slate-300 cursor-pointer">
+                                    {showOriginal ? 'Türkçe göster' : 'Show in English'}
+                                </button>
+                            </div>
+                        )}
                         {ex.type === 'trace' && <TraceVariable ex={ex} selected={selected} setSelected={setSelected} answered={answered} onAnswer={handleAnswer} />}
                         {ex.type === 'bug' && <BugHunt ex={ex} selected={selected} setSelected={setSelected} answered={answered} onAnswer={handleAnswer} />}
                         {ex.type === 'scramble' && <CodeScramble ex={ex} answered={answered} onAnswer={handleAnswer} />}
@@ -432,7 +447,7 @@ export default function LessonScreen({ onClose, exercises = [], practice = false
                             <p className={`text-sm font-black ${isCorrect ? 'text-emerald-400' : 'text-amber-400'}`}>{isCorrect ? t('Correct!') : t('Not quite —')}</p>
                             <p className="text-[11px] font-bold text-slate-400">
                                 {isCorrect ? (practice ? t('Practice does not change your lesson score or rewards.') : (
-                                    <>{speedBonus ? '🔍 Deep Read! +20 XP' : '+15 XP'}{streak >= 2 && ` · 🔥 ${streak} streak`}</>
+                                    <>{speedBonus ? `🔍 ${t('Deep Read!')} +20 XP` : '+15 XP'}{streak >= 2 && ` · 🔥 ${streak} ${t('streak')}`}</>
                                 )) : t(mistakeGuideKey(ex.type))}
                             </p>
                             {/* Why? — surface the exercise explanation (complexity shows its own inline) */}
@@ -442,7 +457,7 @@ export default function LessonScreen({ onClose, exercises = [], practice = false
                         </div>
                         {isCorrect && speedBonus && (
                             <motion.div initial={{ scale: 0 }} animate={{ scale: 1 }} className="px-2 py-1 rounded-lg bg-amber-500/20 border border-amber-600/30">
-                                <span className="text-[11px] font-black text-amber-400">🔍 DEEP READ</span>
+                                <span className="text-[11px] font-black text-amber-400">🔍 {t('DEEP READ')}</span>
                             </motion.div>
                         )}
                     </motion.div>
@@ -547,7 +562,7 @@ function BugHunt({ ex, selected, setSelected, answered, onAnswer }) {
     return (
         <div>
             <p className="text-sm font-black text-white mb-1">{ex.prompt}</p>
-            <p className="text-[11px] font-bold text-slate-400 mb-4">🐛 Find the bug!</p>
+            <p className="text-[11px] font-bold text-slate-400 mb-4">🐛 {t('Find the bug!')}</p>
             <IDEBlock>
                 {ex.code.map((line, i) => (
                     <motion.button key={i} whileTap={{ scale: 0.98 }} onClick={() => handleTap(i)} disabled={answered}
@@ -586,9 +601,9 @@ function CodeScramble({ ex, answered, onAnswer }) {
     return (
         <div>
             <p className="text-sm font-black text-white mb-1">{ex.prompt}</p>
-            <p className="text-[11px] font-bold text-slate-400 mb-4">🧩 Tap to arrange</p>
+            <p className="text-[11px] font-bold text-slate-400 mb-4">🧩 {t('Tap to arrange')}</p>
             <div className="rounded-2xl bg-slate-950 border-2 border-dashed border-slate-700/50 p-4 min-h-[100px] mb-5">
-                {placed.length === 0 && <p className="text-xs font-bold text-slate-500 text-center mt-6">Tap code pieces below</p>}
+                {placed.length === 0 && <p className="text-xs font-bold text-slate-500 text-center mt-6">{t('Tap code pieces below')}</p>}
                 <div className="space-y-2">
                     {placed.map((piece, i) => (
                         <motion.button key={piece.id} initial={{ scale: 0.8, opacity: 0 }} animate={{ scale: 1, opacity: 1 }}
@@ -665,7 +680,7 @@ function OutputPredict({ ex, selected, setSelected, answered, onAnswer }) {
             ))}</IDEBlock></div>
             <div className="rounded-xl bg-black border border-slate-700/30 p-3 mb-5 font-mono">
                 <div className="flex items-center gap-2 mb-2">
-                    <span className="text-[11px] font-bold text-emerald-500">▸ OUTPUT</span>
+                    <span className="text-[11px] font-bold text-emerald-500">▸ {t('OUTPUT')}</span>
                     {!answered && <span className="text-[11px] font-bold text-slate-400">{t('runs after you answer')}</span>}
                 </div>
                 <div className="flex items-center gap-1">
@@ -702,7 +717,7 @@ function FillTheGap({ ex, answered, onAnswer }) {
     return (
         <div>
             <p className="text-sm font-black text-white mb-1">{ex.prompt}</p>
-            <p className="text-[11px] font-bold text-slate-400 mb-4">📝 Tap words to fill the blanks</p>
+            <p className="text-[11px] font-bold text-slate-400 mb-4">📝 {t('Tap words to fill the blanks')}</p>
             <IDEBlock>
                 <div className="flex flex-wrap items-center gap-y-1">
                 {ex.codeParts.map((part, i) => {
@@ -722,7 +737,7 @@ function FillTheGap({ ex, answered, onAnswer }) {
                 })}
                 </div>
             </IDEBlock>
-            <p className="text-[11px] font-extrabold text-slate-400 tracking-wider mb-2 mt-5">WORD BANK</p>
+            <p className="text-[11px] font-extrabold text-slate-400 tracking-wider mb-2 mt-5">{t('WORD BANK')}</p>
             <div className="flex flex-wrap gap-2">
                 {ex.bank.map((word, i) => (
                     <motion.button key={i} whileTap={{ scale: 0.95 }} onClick={() => handleFill(word)} disabled={bankUsed.includes(word) || answered}
@@ -764,7 +779,7 @@ function PairMatch({ ex, answered, onAnswer }) {
     return (
         <div>
             <p className="text-sm font-black text-white mb-1">{ex.prompt}</p>
-            <p className="text-[11px] font-bold text-slate-400 mb-5">🔗 Tap a concept, then its match</p>
+            <p className="text-[11px] font-bold text-slate-400 mb-5">🔗 {t('Tap a concept, then its match')}</p>
             <div className="flex gap-3">
                 <div className="flex-1 space-y-2 min-w-0">
                     {shuffledLeft.map(p => (
@@ -806,7 +821,7 @@ function CodeRefactor({ ex, selected, setSelected, answered, onAnswer }) {
                 <p className="text-sm font-black text-white">{ex.prompt}</p>
             </div>
             {/* Original messy code */}
-            <p className="text-[11px] font-extrabold text-red-400/70 tracking-wider mb-2">ORIGINAL CODE</p>
+            <p className="text-[11px] font-extrabold text-red-400/70 tracking-wider mb-2">{t('ORIGINAL CODE')}</p>
             <div className="mb-5">
                 <IDEBlock>
                     {ex.originalCode.split('\n').map((line, i) => (
@@ -818,7 +833,7 @@ function CodeRefactor({ ex, selected, setSelected, answered, onAnswer }) {
                 </IDEBlock>
             </div>
             {/* Refactored options */}
-            <p className="text-[11px] font-extrabold text-teal-400/70 tracking-wider mb-2">PICK THE BEST REFACTOR</p>
+            <p className="text-[11px] font-extrabold text-teal-400/70 tracking-wider mb-2">{t('PICK THE BEST REFACTOR')}</p>
             <div className="space-y-3">
                 {ex.options.map((opt, i) => (
                     <motion.button key={i} whileTap={{ scale: 0.97 }} onClick={() => handleSelect(i)} disabled={answered}
@@ -830,7 +845,7 @@ function CodeRefactor({ ex, selected, setSelected, answered, onAnswer }) {
                         <div className="px-4 py-2 font-mono text-[11px] text-slate-300 whitespace-pre-wrap break-all overflow-hidden">{opt.code}</div>
                         <div className="px-4 py-2 border-t border-slate-700/20">
                             <span className="text-[11px] font-bold text-slate-400">{opt.label}</span>
-                            {answered && i === ex.correct && <span className="ml-2 text-xs">✨ Best!</span>}
+                            {answered && i === ex.correct && <span className="ml-2 text-xs">✨ {t('Best!')}</span>}
                         </div>
                     </motion.button>
                 ))}
@@ -853,7 +868,7 @@ function ErrorDecoder({ ex, selected, setSelected, answered, onAnswer }) {
             {/* Error traceback */}
             <div className="rounded-2xl bg-red-950/30 border border-red-800/30 border-b-[4px] border-b-red-950 p-4 mb-5 font-mono overflow-x-auto">
                 <div className="flex items-center gap-2 mb-3">
-                    <span className="text-[11px] font-extrabold text-red-500 tracking-wider">⚠ ERROR OUTPUT</span>
+                    <span className="text-[11px] font-extrabold text-red-500 tracking-wider">⚠ {t('ERROR OUTPUT')}</span>
                 </div>
                 {ex.errorText.split('\n').map((line, i) => (
                     <div key={i} className="flex items-start gap-2 min-w-0">
@@ -1031,11 +1046,11 @@ function RealWorldConnect({ ex, selected, setSelected, answered, onAnswer }) {
             </div>
             {/* Scenario card */}
             <div className="rounded-2xl bg-gradient-to-br from-purple-900/20 to-teal-900/20 border border-purple-700/20 border-b-[4px] border-b-purple-950 p-5 mb-5">
-                <p className="text-[11px] font-extrabold text-purple-400/70 tracking-wider mb-2">REAL WORLD SCENARIO</p>
+                <p className="text-[11px] font-extrabold text-purple-400/70 tracking-wider mb-2">{t('REAL WORLD SCENARIO')}</p>
                 <p className="text-sm font-bold text-white leading-relaxed break-words">{ex.scenario}</p>
             </div>
             {/* Code options */}
-            <p className="text-[11px] font-extrabold text-slate-400 tracking-wider mb-3">WHICH CODE SOLVES THIS?</p>
+            <p className="text-[11px] font-extrabold text-slate-400 tracking-wider mb-3">{t('WHICH CODE SOLVES THIS?')}</p>
             <div className="space-y-3">
                 {ex.options.map((opt, i) => (
                     <motion.button key={i} whileTap={{ scale: 0.97 }} onClick={() => handleSelect(i)} disabled={answered}
