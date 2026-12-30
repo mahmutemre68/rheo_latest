@@ -756,7 +756,8 @@ const ENERGY_REFILL_MS = 30 * 60 * 1000 // 30 minutes per energy
 // otherwise it stays pinned at the first-ever use and every reload regenerates
 // a full bar from the same elapsed window.
 function _calcEnergy(savedE, lastRefill, now = Date.now()) {
-    if (savedE >= MAX_ENERGY) return { energy: MAX_ENERGY, lastEnergyRefill: now }
+    // Rewards may lift energy above the cap. The cap only stops the timed refill.
+    if (savedE >= MAX_ENERGY) return { energy: savedE, lastEnergyRefill: now }
     const elapsed = Math.max(0, now - lastRefill)
     const refilled = Math.floor(elapsed / ENERGY_REFILL_MS)
     const energy = Math.min(savedE + refilled, MAX_ENERGY)
