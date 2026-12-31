@@ -154,7 +154,7 @@ class AnalyticsService {
   /// accepts (String / num; bool becomes 0/1). Strings are capped at 100 chars.
   static const Set<String> _webEvents = {
     'exercise_answered', 'placement_completed',
-    'lesson_started', 'lesson_completed', 'lesson_left',
+    'lesson_started', 'lesson_completed', 'lesson_left', 'daily_shared',
   };
 
   Future<void> logWebEvent(String name, Map<String, dynamic>? raw) async {

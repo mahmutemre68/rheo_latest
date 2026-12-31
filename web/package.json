@@ -12,10 +12,11 @@
     "test:mount": "esbuild scripts/schema-mount.jsx --bundle --format=iife --jsx=automatic --loader:.js=jsx --define:process.env.NODE_ENV='\"production\"' --define:import.meta.env.BASE_URL='\"./\"' --outfile=dist-test/schema-mount.js --log-level=error && node scripts/test-schema-mount.cjs dist-test/schema-mount.js",
     "test:schema": "node scripts/test-exercise-schema.mjs",
     "test:review": "node scripts/test-review-schedule.mjs",
+    "test:duel": "node scripts/test-duel-options.mjs",
     "test:goal": "node scripts/test-daily-goal.mjs && node scripts/test-lesson-progress.mjs && node scripts/test-energy.mjs",
     "test:locale": "node scripts/test-exercise-locale.mjs && esbuild scripts/locale-mount.jsx --bundle --format=iife --jsx=automatic --loader:.js=jsx --define:process.env.NODE_ENV='\"production\"' --define:import.meta.env.BASE_URL='\"./\"' --outfile=dist-test/locale-mount.js --log-level=error && node scripts/test-locale-mount.cjs dist-test/locale-mount.js",
     "validate": "node scripts/validate-pool.mjs",
-    "test": "npm run validate && npm run test:schema && npm run test:generated && npm run test:placement && npm run test:mount && npm run test:daily && npm run test:share && npm run test:review && npm run test:goal && npm run test:locale",
+    "test": "npm run validate && npm run test:schema && npm run test:generated && npm run test:placement && npm run test:mount && npm run test:daily && npm run test:share && npm run test:review && npm run test:goal && npm run test:duel && npm run test:locale",
     "test:generated": "node scripts/test-generated-merge.mjs",
     "test:placement": "node scripts/test-placement.mjs"
   },

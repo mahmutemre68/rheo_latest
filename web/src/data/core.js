@@ -1333,11 +1333,38 @@ function seededShuffle(arr, seed) {
     return a
 }
 
+/* Authors put the right answer second in about three questions out of four, so options are
+   mixed when a duel or the daily round starts. The order then stays fixed while the question
+   is on screen. "All of them" style options stay last. */
+export function mixOptions(question, rand = Math.random) {
+    const order = question.options.map((_, i) => i)
+    const pinned = order.filter(i => /^(all|none|both) (of|a|the)\b/i.test(question.options[i]))
+    const free = order.filter(i => !pinned.includes(i))
+    for (let i = free.length - 1; i > 0; i--) {
+        const j = Math.floor(rand() * (i + 1))
+        ;[free[i], free[j]] = [free[j], free[i]]
+    }
+    const next = [...free, ...pinned]
+    return { ...question, options: next.map(i => question.options[i]), correct: next.indexOf(question.correct) }
+}
+
+/** Small seeded generator (mulberry32): the same day gives everyone the same order. */
+function seededRandom(seed) {
+    let a = seed >>> 0
+    return () => {
+        a = (a + 0x6D2B79F5) >>> 0
+        let x = Math.imul(a ^ (a >>> 15), 1 | a)
+        x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x
+        return ((x ^ (x >>> 14)) >>> 0) / 4294967296
+    }
+}
+
 export function getDailyChallenge() {
     const seed = getDailySeed()
     const lang = getActiveLanguage()
     const pool = duelQuestionPool[lang] || duelQuestionPool.python
-    const questions = seededShuffle(pool, seed).slice(0, 3)
+    const rand = seededRandom(seed)
+    const questions = seededShuffle(pool, seed).slice(0, 3).map(q => mixOptions(q, rand))
     const saved = loadSaved(DUEL_DAILY_KEY, {})
     const today = String(seed)
     return {
@@ -1366,6 +1393,18 @@ export function saveDailyResult(score, timeMs) {
     return saved[today]
 }
 
+
+/** Spoiler-free text for the share sheet: squares show hits and misses, never the questions. */
+export function dailyShareText(roundDetails, totalTimeMs, locale, date = new Date()) {
+    const tr = locale === 'tr'
+    const day = date.toLocaleDateString(tr ? 'tr-TR' : 'en-US', { day: 'numeric', month: 'long' })
+    const squares = roundDetails.map(r => (r.correct ? '🟩' : '🟥')).join('')
+    const score = `${roundDetails.filter(r => r.correct).length}/${roundDetails.length}`
+    const secs = Math.max(1, Math.round(totalTimeMs / 1000))
+    return tr
+        ? `Rheo günün 3 sorusu, ${day}\n${squares} ${score}, ${secs} saniye\nBugün herkese aynı sorular. Sen kaç yaparsın?`
+        : `Rheo's 3 questions of the day, ${day}\n${squares} ${score} in ${secs} seconds\nSame questions for everyone today. Can you beat it?`
+}
 
 /* ═══ GAME MODE CONFIGS ═══ */
 export const gameModes = {
@@ -1481,7 +1520,8 @@ export function getDuelQuestions(count = 3, mode = 'classic', forceLang = null) 
         if (byDiff[diff].length === 0) diff = byDiff[2].length > 0 ? 2 : byDiff[1].length > 0 ? 1 : 3
         if (byDiff[diff].length > 0) selected.push(byDiff[diff].pop())
     }
-    return selected.length > 0 ? selected : [...pool].sort(() => Math.random() - 0.5).slice(0, count)
+    const chosen = selected.length > 0 ? selected : [...pool].sort(() => Math.random() - 0.5).slice(0, count)
+    return chosen.map(q => mixOptions(q))
 }
 
 export function getRandomOpponent(userElo) {

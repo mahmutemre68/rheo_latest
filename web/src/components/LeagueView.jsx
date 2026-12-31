@@ -5,11 +5,12 @@ import {
     getLeagueTier, leagueTiers, getDuelLeaderboard, getActiveLanguage, setActiveLanguage,
     getLangElo, languages, t, getLocale,
     getArenaTitle, getMascotEvolution, getOwnedEmotes, allEmotes, buyEmote,
-    getSeasonData, getBattlePass, getDailyChallenge,
+    getSeasonData, getBattlePass, getDailyChallenge, saveDailyResult, dailyShareText,
     gameModes, getAIResponseTime, getAICorrectChance, stats,
     powerUps, achievementDefs, getUnlockedAchievements, checkAndUnlockAchievements,
 } from '../data'
 import HologramCard from './HologramCard'
+import { share, logEvent, SHARE_URL } from '../nativeBridge.js'
 import { showXP } from './XPToast'
 import {
     ShieldIcon, SwordIcon, BoltIcon, TrophyIcon, FireIcon, MedalIcon,
@@ -758,8 +759,14 @@ function FEmote({ emoji, from }) { return <motion.div initial={{ opacity: 0, y: 
 /* ════════════════ RESULT ════════════════ */
 function Result({ data, onAnalytics, onBack }) {
     const { opponent, result, mode } = data, { won, yourScore, theirScore } = result
-    const [reward, setReward] = useState(null), [confetti, setConfetti] = useState(false)
-    useEffect(() => { const r = saveDuelResult({ won, yourScore, theirScore, opponent, totalTimeMs: result.totalTimeMs, mode, roundDetails: result.roundDetails || [] }); setReward(r); won ? S.win() : S.lose(); if (won) { setConfetti(true); setTimeout(() => setConfetti(false), 4000) }; showXP(r.xpGain) }, [])
+    const [reward, setReward] = useState(null), [confetti, setConfetti] = useState(false), [copied, setCopied] = useState(false)
+    const daily = mode === 'daily'
+    const shareDaily = async () => {
+        S.pop(); logEvent('daily_shared', { correct: (result.roundDetails || []).filter(r => r.correct).length })
+        const done = await share(dailyShareText(result.roundDetails || [], result.totalTimeMs, getLocale()), SHARE_URL)
+        if (done === 'copied') { setCopied(true); setTimeout(() => setCopied(false), 2000) }
+    }
+    useEffect(() => { if (daily) saveDailyResult(yourScore, result.totalTimeMs); const r = saveDuelResult({ won, yourScore, theirScore, opponent, totalTimeMs: result.totalTimeMs, mode, roundDetails: result.roundDetails || [] }); setReward(r); won ? S.win() : S.lose(); if (won) { setConfetti(true); setTimeout(() => setConfetti(false), 4000) }; showXP(r.xpGain) }, [])
     if (!reward) return null
     const cel = reward.celebration
 
@@ -790,6 +797,9 @@ function Result({ data, onAnalytics, onBack }) {
             <Chip label={`+${reward.xpGain} XP`} color="#fbbf24" />{reward.gemGain > 0 && <Chip label={`+${reward.gemGain} Gem`} color="#14b8a6" />}<Chip label={`${reward.eloChange > 0 ? '+' : ''}${reward.eloChange} ELO`} color={reward.eloChange > 0 ? '#34d399' : '#f87171'} />
         </motion.div>
         <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: .9 }} className="text-[11px] font-bold text-slate-400">ELO: <span className="text-white font-black">{reward.newElo}</span> • {reward.tier.name} • {reward.title.name}</motion.p>
+        {daily && <motion.button initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: .95 }} onClick={shareDaily} className="w-full max-w-[320px] py-3.5 rounded-xl font-black text-sm text-slate-900 bg-amber-400 border-b-[4px] border-amber-600 active:border-b-[1px] active:translate-y-[3px] transition-all cursor-pointer">
+            <span className="mr-2" aria-hidden="true">{(result.roundDetails || []).map(r => r.correct ? '🟩' : '🟥').join('')}</span>{copied ? t('Copied!') : t('Challenge a friend')}
+        </motion.button>}
         <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 1 }} className="flex gap-3 w-full max-w-[320px]">
             <button onClick={onAnalytics} className="flex-1 py-3 rounded-xl font-black text-xs text-slate-300 cursor-pointer flex items-center justify-center gap-1.5 border border-slate-700/50 active:scale-[0.97] transition-all" style={{ background: 'rgba(15,23,42,0.6)', backdropFilter: 'blur(8px)' }}><ChartIcon size={12} />{t('Analysis')}</button>
             <button onClick={onBack} className="flex-1 py-3 rounded-xl font-black text-xs text-white bg-teal-500 border-b-[4px] border-teal-700 active:border-b-[1px] active:translate-y-[3px] transition-all cursor-pointer">{t('BACK TO ARENA')}</button>

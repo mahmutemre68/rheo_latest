@@ -578,6 +578,7 @@ const _tr = {
     // ═══ LEAGUE / DUEL UI ═══
     'Searching Opponent': 'Rakip Aranıyor',
     'BACK TO ARENA': 'ARENA\'YA DÖN',
+    'Challenge a friend': 'Arkadaşına meydan oku',
     'Analysis': 'Analiz',
     'Match Analysis': 'Maç Analizi',
     'correct': 'doğru',
