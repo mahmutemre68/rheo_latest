@@ -7,6 +7,7 @@ import { localizeExercise } from '../data/exerciseLocale.js'
 import { getConceptDeck } from '../data/concepts.js'
 import ConceptDeck from './ConceptDeck'
 import LivingOtter from './LivingOtter'
+import ReminderAsk, { useReminderAsk } from './ReminderAsk'
 import { createMistakeReview, buildMistakeRetry, mistakeGuideKey } from '../data/mistakeReview.js'
 import { showXP, showAchievement } from './XPToast'
 import { haptic as nativeHaptic, share as nativeShare, SHARE_URL } from '../nativeBridge'
@@ -1129,6 +1130,7 @@ function LessonComplete({ hearts, total, correct, bestStreak = 0, fastestTime = 
     const [animXP, setAnimXP] = useState(0)
     const [showReview, setShowReview] = useState(false)
     const [retryExercises, setRetryExercises] = useState(null)
+    const reminder = useReminderAsk(wrongQuestions.length)
     const totalXP = passed ? (xpBreakdown.base + xpBreakdown.speed + xpBreakdown.streak) : 0
     const targetXP = totalXP || (passed ? 50 : 0)
 
@@ -1227,11 +1229,13 @@ function LessonComplete({ hearts, total, correct, bestStreak = 0, fastestTime = 
 
     return (
         <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }}
-            className="fixed inset-0 z-[300] flex items-center justify-center" style={{ background: '#0F172A' }}>
+            className="fixed inset-0 z-[300] flex overflow-y-auto" style={{ background: '#0F172A' }}>
             {/* Confetti */}
             {passed && <Confetti />}
 
-            <div className="flex flex-col items-center text-center px-6 gap-4 relative z-10">
+            {/* Scrolls on small phones; m-auto keeps it centred when it fits. */}
+            <div className="m-auto flex flex-col items-center text-center px-6 gap-4 relative z-10"
+                style={{ paddingTop: 'max(16px, env(safe-area-inset-top, 16px))', paddingBottom: 'max(16px, env(safe-area-inset-bottom, 16px))' }}>
                 <motion.div animate={{ y: [0, -10, 0] }} transition={{ duration: 2, repeat: Infinity, ease: 'easeInOut' }}
                     className="text-6xl">{passed ? '🦦' : '😢'}</motion.div>
                 <h2 className="text-2xl font-black text-white">{passed ? t('Lesson Complete!') : t('Try Again!')}</h2>
@@ -1335,6 +1339,8 @@ function LessonComplete({ hearts, total, correct, bestStreak = 0, fastestTime = 
                     </motion.div>
                 )}
 
+                <ReminderAsk {...reminder} />
+
                 {/* ═══ REVIEW MISTAKES BUTTON ═══ */}
                 {wrongQuestions.length > 0 && (
                     <motion.button initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 1 }}
@@ -1365,7 +1371,7 @@ function LessonComplete({ hearts, total, correct, bestStreak = 0, fastestTime = 
                     // could not be completed by any means.
                     perfect: passed && total > 0 && correct >= total,
                 })}
-                    className="w-full max-w-[280px] py-4 rounded-2xl font-black text-base text-white bg-teal-500 border-b-[6px] border-teal-700 active:translate-y-[6px] active:border-b-0 transition-all duration-75 cursor-pointer mt-2">
+                    className="w-full max-w-[280px] py-4 rounded-2xl font-black text-base text-white bg-teal-500 border-b-[6px] border-teal-700 active:translate-y-[6px] active:border-b-0 transition-all duration-75 cursor-pointer mt-2 sticky bottom-4 z-20">
                     {t('CONTINUE')}
                 </motion.button>
             </div>

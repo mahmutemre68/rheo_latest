@@ -874,6 +874,10 @@ export function trackWrongAnswer(nodeId, exerciseIndex, exerciseType) {
 export function getWeakExercises() {
     return dueReviews(loadReviews(), _activeLang, Date.now())
 }
+/** How many questions the reminder would name tomorrow, from the same plan. */
+export function getReviewsDueTomorrow() {
+    return reviewForecast(loadReviews(), _activeLang, Date.now(), 2)[1]
+}
 export function passReview(nodeId, exerciseIndex) {
     saveReviews(recordReviewPass(loadReviews(), { lang: _activeLang, nodeId, exerciseIndex }, Date.now()))
 }

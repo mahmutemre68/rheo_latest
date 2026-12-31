@@ -155,6 +155,7 @@ class AnalyticsService {
   static const Set<String> _webEvents = {
     'exercise_answered', 'placement_completed',
     'lesson_started', 'lesson_completed', 'lesson_left', 'daily_shared',
+    'reminder_prompt_shown', 'reminder_prompt_answered',
   };
 
   Future<void> logWebEvent(String name, Map<String, dynamic>? raw) async {
