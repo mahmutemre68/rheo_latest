@@ -42,4 +42,17 @@ for (const step of [1, 2, 3, 4, 5]) {
 assert.deepEqual(Object.keys(exerciseTexts).filter(k => !used.has(k)), [], 'texts that no question uses')
 const untranslated = { type: 'trace', prompt: 'Not translated yet', options: ['Text data'] }
 assert.equal(localizeExercise(untranslated, 'tr'), untranslated)
-console.log(`${count} questions in Turkish: ok`)
+// Java and JavaScript share some Python texts: a question is Turkish in every sentence, or in none.
+const SENTENCES = [...FIELDS, 'description']
+let checked = 0
+const check = value => {
+    if (Array.isArray(value)) return value.forEach(check)
+    if (!value || typeof value !== 'object') return
+    if (!value.prompt || !value.type) return Object.values(value).forEach(check)
+    checked++
+    const tr = localizeExercise(value, 'tr')
+    if (tr !== value) for (const field of SENTENCES.filter(f => value[f])) assert.notEqual(tr[field], value[field], `half translated: ${value.prompt}`)
+}
+for (const file of ['java', 'java2', 'js', 'js2', 'python', 'python2']) check(Object.values(await import(`../src/exercises_${file}.js`)))
+assert.ok(checked > 200, `only ${checked} questions checked`)
+console.log(`${count} questions in Turkish, ${checked} questions never half translated: ok`)

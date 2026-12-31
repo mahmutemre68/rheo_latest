@@ -8,10 +8,10 @@ const say = text => (typeof text === 'string' && Object.hasOwn(exerciseTexts, te
 /**
  * The same exercise with its sentences in the learner's language. Answers are matched by index or id, and the
  * fields that are matched by value (bank, pieces, expectedCommands) are never touched, so scoring cannot change.
- * An exercise without a translated prompt is returned as it is: half a question in each language helps nobody.
+ * An exercise with any sentence left untranslated is returned as it is: half a question in each language helps nobody.
  */
 export function localizeExercise(ex, locale) {
-    if (!ex || locale !== 'tr' || say(ex.prompt) === ex.prompt) return ex
+    if (!ex || locale !== 'tr' || !ex.prompt || TEXT_FIELDS.some(field => ex[field] && !Object.hasOwn(exerciseTexts, ex[field]))) return ex
     if (cache.has(ex)) return cache.get(ex)
     const local = { ...ex }
     for (const field of TEXT_FIELDS) if (ex[field]) local[field] = say(ex[field])

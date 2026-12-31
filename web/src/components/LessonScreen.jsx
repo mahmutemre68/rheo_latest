@@ -760,8 +760,13 @@ function PairMatch({ ex, answered, onAnswer }) {
     const [matched, setMatched] = useState([])
     const [wrong, setWrong] = useState(null)
     const [wrongCount, setWrongCount] = useState(0)
-    const shuffledRight = useState(() => [...ex.pairs].sort(() => Math.random() - 0.5))[0]
-    const shuffledLeft = useState(() => [...ex.pairs].sort(() => Math.random() - 0.5))[0]
+    // Only the order is kept: the words come from `ex`, so the cards follow the language button.
+    const shuffle = () => ex.pairs.map(p => p.id).sort(() => Math.random() - 0.5)
+    const rightOrder = useState(shuffle)[0]
+    const leftOrder = useState(shuffle)[0]
+    const inOrder = ids => ids.map(id => ex.pairs.find(p => p.id === id))
+    const shuffledRight = inOrder(rightOrder)
+    const shuffledLeft = inOrder(leftOrder)
     const handleLeftClick = (id) => { if (answered || matched.includes(id)) return; haptic(); setSelectedLeft(id); setWrong(null) }
     const handleRightClick = (id) => {
         if (answered || !selectedLeft || matched.includes(id)) return; haptic()
